@@ -1,0 +1,60 @@
+name: Build AI Code Creator Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 MinGW-w64 (x86_64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+
+      - name: Run Unit Tests (50 Languages + Neural AI)
+        shell: msys2 {0}
+        run: |
+          g++ -std=c++17 -O2 tests/test_ai.cpp src/neural_network.cpp src/ai_engine.cpp src/code_generator.cpp -o AI_Tests.exe
+          ./AI_Tests.exe
+
+      - name: Compile Windows GUI Executable (Windows 7 / 10 / 11 x64)
+        shell: msys2 {0}
+        run: |
+          windres src/resource.rc -O coff -o resource.res
+          g++ -std=c++17 -O2 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DUNICODE -D_UNICODE \
+            src/main.cpp src/neural_network.cpp src/ai_engine.cpp src/code_generator.cpp resource.res \
+            -o AI_Code_Creator.exe \
+            -mwindows -static -static-libgcc -static-libstdc++ \
+            -luser32 -lgdi32 -lcomctl32 -lcomdlg32 -lshell32 -lole32
+
+      - name: Package Release Artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release_pkg
+          Copy-Item AI_Code_Creator.exe release_pkg/
+          Copy-Item README.md release_pkg/
+          Copy-Item -Recurse models release_pkg/
+          Copy-Item -Recurse assets release_pkg/
+          Compress-Archive -Path release_pkg/* -DestinationPath AI_Code_Creator_Windows_x64.zip
+
+      - name: Upload Windows EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI_Code_Creator_Windows_EXE
+          path: |
+            AI_Code_Creator.exe
+            AI_Code_Creator_Windows_x64.zip
