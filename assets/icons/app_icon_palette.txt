@@ -1,0 +1,1 @@
+Background: #18143A | Primary Button: #EC4899 | Accent Cyan: #22D3EE | Gold: #FACC15
